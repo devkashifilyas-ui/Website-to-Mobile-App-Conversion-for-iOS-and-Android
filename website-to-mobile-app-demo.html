@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Website → Mobile App Conversion | Architecture Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0d1422;
+    --surface2: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --glow: 0 0 20px rgba(0,212,255,0.15);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  /* Ambient glow blobs */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.12;
+  }
+  .blob-1 { width:600px;height:600px;top:-200px;left:-100px;background:#7c3aed; }
+  .blob-2 { width:500px;height:500px;bottom:-150px;right:-100px;background:#00d4ff; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0;
+    position: sticky; top:0;
+    background: rgba(8,12,20,0.92);
+    backdrop-filter: blur(16px);
+    z-index: 100;
+  }
+  .header-inner { display:flex; align-items:center; justify-content:space-between; }
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+  .logo span { color: var(--text-muted); }
+  .badge {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.25);
+    color: var(--accent);
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  /* Hero */
+  .hero {
+    padding: 80px 0 60px;
+    text-align: center;
+  }
+  .hero-eyebrow {
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    color:var(--accent);
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    margin-bottom:20px;
+    opacity:0;
+    animation: fadeUp 0.6s 0.1s forwards;
+  }
+  .hero h1 {
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 900;
+    line-height: 1.05;
+    margin-bottom: 20px;
+    opacity:0;
+    animation: fadeUp 0.6s 0.2s forwards;
+  }
+  .hero h1 .highlight {
+    background: linear-gradient(135deg, #00d4ff, #7c3aed);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    font-size: 18px;
+    color: var(--text-dim);
+    max-width: 560px;
+    margin: 0 auto 40px;
+    line-height: 1.7;
+    font-weight: 300;
+    opacity:0;
+    animation: fadeUp 0.6s 0.3s forwards;
+  }
+  .hero-stats {
+    display:flex; gap:32px; justify-content:center; flex-wrap:wrap;
+    opacity:0;
+    animation: fadeUp 0.6s 0.4s forwards;
+  }
+  .stat {
+    text-align:center;
+  }
+  .stat-num {
+    font-size:32px;
+    font-weight:900;
+    color:var(--accent);
+    font-family:'Space Mono',monospace;
+  }
+  .stat-label { font-size:12px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:4px; }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(24px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+
+  /* Tabs */
+  .tabs-wrapper {
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+    position: sticky;
+    top: 65px;
+    background: rgba(8,12,20,0.95);
+    backdrop-filter: blur(16px);
+    z-index: 90;
+  }
+  .tabs {
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab-btn {
+    background:none; border:none; cursor:pointer;
+    color: var(--text-muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 16px 20px;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    display:flex; align-items:center; gap:8px;
+  }
+  .tab-btn:hover { color: var(--text-dim); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-icon { font-size:14px; }
+
+  /* Tab panels */
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Section title */
+  .section-header { margin-bottom: 36px; }
+  .section-title {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .section-title .dot { color: var(--accent); }
+  .section-desc { color: var(--text-muted); font-size: 15px; line-height: 1.6; }
+
+  /* Architecture diagram */
+  .arch-diagram {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    margin-bottom: 32px;
+    overflow-x: auto;
+  }
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-width: 700px;
+    flex-wrap: nowrap;
+  }
+  .arch-node {
+    flex-shrink: 0;
+    text-align: center;
+    width: 120px;
+  }
+  .arch-icon {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 24px;
+    margin: 0 auto 10px;
+    border: 1px solid;
+  }
+  .arch-icon.blue { background:rgba(0,212,255,0.1); border-color:rgba(0,212,255,0.3); }
+  .arch-icon.purple { background:rgba(124,58,237,0.1); border-color:rgba(124,58,237,0.3); }
+  .arch-icon.green { background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.3); }
+  .arch-icon.amber { background:rgba(245,158,11,0.1); border-color:rgba(245,158,11,0.3); }
+  .arch-icon.red { background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.3); }
+  .arch-label { font-size:12px; font-weight:600; color:var(--text-dim); }
+  .arch-sublabel { font-size:10px; color:var(--text-muted); margin-top:3px; font-family:'Space Mono',monospace; }
+  .arch-arrow {
+    color:var(--text-muted); font-size:18px; margin:0 8px; flex-shrink:0;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .arch-arrow span { font-size:9px; font-family:'Space Mono',monospace; color:var(--text-muted); margin-bottom:4px; }
+
+  /* Cards grid */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .card:hover { border-color: rgba(0,212,255,0.3); transform: translateY(-2px); }
+  .card-icon { font-size: 28px; margin-bottom: 14px; }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .card-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+  /* Code block */
+  .code-block {
+    background: #0a0f1a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .code-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .code-title { font-family:'Space Mono',monospace; font-size:12px; color:var(--text-muted); }
+  .code-lang {
+    font-family:'Space Mono',monospace; font-size:10px;
+    background:rgba(0,212,255,0.1); color:var(--accent);
+    padding:2px 8px; border-radius:4px; border:1px solid rgba(0,212,255,0.2);
+  }
+  .code-dots { display:flex; gap:6px; }
+  .code-dot { width:10px;height:10px;border-radius:50%; }
+  .code-dot:nth-child(1){background:#ff5f57;}
+  .code-dot:nth-child(2){background:#ffbd2e;}
+  .code-dot:nth-child(3){background:#28ca41;}
+  pre {
+    padding: 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    overflow-x: auto;
+    color: #a8b8d0;
+  }
+  .kw { color: #7c3aed; }
+  .fn { color: #00d4ff; }
+  .str { color: #10b981; }
+  .cm { color: #475569; font-style:italic; }
+  .num { color: #f59e0b; }
+  .var { color: #e2e8f0; }
+  .prop { color: #f472b6; }
+
+  /* Folder tree */
+  .folder-tree {
+    background: #0a0f1a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    line-height: 2;
+    margin-bottom: 24px;
+  }
+  .tree-dir { color: var(--accent); }
+  .tree-file { color: var(--text-dim); }
+  .tree-desc { color: var(--text-muted); font-size:11px; }
+  .tree-line { display:flex; align-items:baseline; gap:12px; }
+
+  /* Notification flow */
+  .notif-flow {
+    display:flex; flex-direction:column; gap:0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .notif-step {
+    display:flex; align-items:center; gap:16px;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+  .notif-step:last-child { border-bottom: none; }
+  .notif-step:hover { background: rgba(0,212,255,0.03); }
+  .notif-num {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.2);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Space Mono',monospace; font-size:12px; color:var(--accent);
+    flex-shrink: 0;
+  }
+  .notif-content { flex:1; }
+  .notif-label { font-size:14px; font-weight:600; margin-bottom:3px; }
+  .notif-desc { font-size:12px; color:var(--text-muted); }
+  .notif-badge {
+    font-size:10px; font-family:'Space Mono',monospace;
+    padding:3px 8px; border-radius:4px;
+    flex-shrink:0;
+  }
+  .notif-badge.android { background:rgba(16,185,129,0.1); color:#10b981; border:1px solid rgba(16,185,129,0.25); }
+  .notif-badge.ios { background:rgba(124,58,237,0.1); color:#a78bfa; border:1px solid rgba(124,58,237,0.25); }
+  .notif-badge.both { background:rgba(0,212,255,0.1); color:var(--accent); border:1px solid rgba(0,212,255,0.25); }
+
+  /* Timeline */
+  .timeline { display:flex; flex-direction:column; gap:0; margin-bottom:32px; }
+  .tl-item {
+    display:flex; gap:24px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tl-item:last-child { border-bottom: none; }
+  .tl-week {
+    flex-shrink:0; width:80px;
+    font-family:'Space Mono',monospace; font-size:11px;
+    color:var(--accent); text-transform:uppercase;
+    letter-spacing:0.1em; padding-top:3px;
+  }
+  .tl-content { flex:1; }
+  .tl-title { font-size:16px; font-weight:600; margin-bottom:10px; }
+  .tl-tasks { display:flex; flex-wrap:wrap; gap:8px; }
+  .tl-task {
+    font-size:12px; color:var(--text-dim);
+    background:var(--surface2); border:1px solid var(--border);
+    padding:4px 12px; border-radius:20px;
+  }
+  .tl-bar {
+    height:3px; background:linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius:2px; margin-top:14px;
+  }
+
+  /* Perf cards */
+  .perf-grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:12px; margin-bottom:32px;
+  }
+  .perf-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:10px; padding:20px;
+    border-left: 3px solid var(--accent);
+  }
+  .perf-card.green { border-left-color: var(--accent3); }
+  .perf-card.amber { border-left-color: var(--accent4); }
+  .perf-card.purple { border-left-color: var(--accent2); }
+  .perf-title { font-size:12px; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted); margin-bottom:8px; font-family:'Space Mono',monospace; }
+  .perf-value { font-size:22px; font-weight:700; color:var(--text); }
+  .perf-desc { font-size:12px; color:var(--text-muted); margin-top:4px; }
+
+  /* Auth flow */
+  .auth-flow {
+    display:grid; grid-template-columns: 1fr 48px 1fr;
+    align-items:center; gap:0;
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    overflow:hidden; margin-bottom:24px;
+  }
+  .auth-side { padding:28px; }
+  .auth-side-title { font-size:13px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:16px; }
+  .auth-divider {
+    background:var(--surface2); border-left:1px solid var(--border); border-right:1px solid var(--border);
+    height:100%; display:flex; align-items:center; justify-content:center;
+    font-size:20px;
+  }
+
+  /* Deploy steps */
+  .deploy-steps {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:12px; margin-bottom:32px;
+  }
+  .deploy-step {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:10px; padding:20px; text-align:center;
+    position:relative;
+  }
+  .deploy-step::after {
+    content:'→';
+    position:absolute; right:-18px; top:50%; transform:translateY(-50%);
+    color:var(--text-muted); font-size:16px;
+  }
+  .deploy-step:last-child::after { display:none; }
+  .deploy-num {
+    width:28px;height:28px;border-radius:6px;
+    background:rgba(0,212,255,0.1); color:var(--accent);
+    font-family:'Space Mono',monospace; font-size:12px;
+    display:flex; align-items:center; justify-content:center;
+    margin:0 auto 12px;
+  }
+  .deploy-icon { font-size:24px; margin-bottom:10px; }
+  .deploy-title { font-size:13px; font-weight:600; color:var(--text-dim); }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 32px 0;
+    margin-top: 80px;
+    text-align: center;
+  }
+  .footer-text { font-size:13px; color:var(--text-muted); }
+  .footer-text span { color:var(--accent); }
+
+  /* Responsive */
+  @media(max-width:640px) {
+    .hero { padding:50px 0 40px; }
+    .arch-flow { justify-content:flex-start; }
+    .auth-flow { grid-template-columns:1fr; }
+    .auth-divider { height:40px; border-left:none; border-right:none; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .deploy-step::after { display:none; }
+    .deploy-steps { grid-template-columns:1fr 1fr; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">web<span>→</span>app<span>.architecture</span></div>
+      <div class="badge">ARCHITECTURE DEMO v1.0</div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <div class="hero-eyebrow">Technical Architecture Overview</div>
+    <h1>Website to <span class="highlight">Mobile App</span><br>Conversion Blueprint</h1>
+    <p>A complete engineering plan for converting your existing website into native-quality iOS and Android applications — without rebuilding from scratch.</p>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">2</div><div class="stat-label">Platforms</div></div>
+      <div class="stat"><div class="stat-num">3</div><div class="stat-label">Weeks Delivery</div></div>
+      <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Code Reuse</div></div>
+      <div class="stat"><div class="stat-num">0</div><div class="stat-label">Rewrite Needed</div></div>
+    </div>
+  </section>
+
+  <!-- TABS -->
+  <div class="tabs-wrapper">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('arch', this)"><span class="tab-icon">🏗️</span> Architecture</button>
+      <button class="tab-btn" onclick="switchTab('structure', this)"><span class="tab-icon">📁</span> App Structure</button>
+      <button class="tab-btn" onclick="switchTab('webview', this)"><span class="tab-icon">🌐</span> WebView</button>
+      <button class="tab-btn" onclick="switchTab('auth', this)"><span class="tab-icon">🔐</span> Auth</button>
+      <button class="tab-btn" onclick="switchTab('push', this)"><span class="tab-icon">🔔</span> Push Notifications</button>
+      <button class="tab-btn" onclick="switchTab('perf', this)"><span class="tab-icon">⚡</span> Performance</button>
+      <button class="tab-btn" onclick="switchTab('deploy', this)"><span class="tab-icon">🚀</span> Deployment</button>
+      <button class="tab-btn" onclick="switchTab('timeline', this)"><span class="tab-icon">📅</span> Timeline</button>
+    </div>
+  </div>
+
+  <!-- ARCHITECTURE -->
+  <div id="tab-arch" class="tab-panel active">
+    <div class="section-header">
+      <div class="section-title">System Architecture<span class="dot">.</span></div>
+      <div class="section-desc">Full-stack architecture showing how your website connects to the mobile applications on iOS and Android.</div>
+    </div>
+    <div class="arch-diagram">
+      <div class="arch-flow">
+        <div class="arch-node">
+          <div class="arch-icon blue">🌐</div>
+          <div class="arch-label">Website</div>
+          <div class="arch-sublabel">React / Next.js</div>
+        </div>
+        <div class="arch-arrow"><span>REST/GraphQL</span>→</div>
+        <div class="arch-node">
+          <div class="arch-icon purple">⚙️</div>
+          <div class="arch-label">Backend API</div>
+          <div class="arch-sublabel">Node / Django</div>
+        </div>
+        <div class="arch-arrow"><span>JSON</span>→</div>
+        <div class="arch-node">
+          <div class="arch-icon green">📱</div>
+          <div class="arch-label">App Container</div>
+          <div class="arch-sublabel">React Native</div>
+        </div>
+        <div class="arch-arrow"><span>WebView</span>→</div>
+        <div class="arch-node">
+          <div class="arch-icon amber">🔔</div>
+          <div class="arch-label">Firebase</div>
+          <div class="arch-sublabel">FCM / APNs</div>
+        </div>
+        <div class="arch-arrow"><span>Events</span>→</div>
+        <div class="arch-node">
+          <div class="arch-icon red">📊</div>
+          <div class="arch-label">Analytics</div>
+          <div class="arch-sublabel">Crashlytics</div>
+        </div>
+      </div>
+    </div>
+    <div class="cards-grid">
+      <div class="card"><div class="card-icon">🌐</div><div class="card-title">Existing Website</div><div class="card-desc">Your current web frontend remains unchanged. The mobile app acts as an intelligent container around it, adding native capabilities.</div></div>
+      <div class="card"><div class="card-icon">⚙️</div><div class="card-title">Backend API Layer</div><div class="card-desc">REST or GraphQL endpoints are reused directly. No backend rewrite required — we connect the mobile app to the same APIs your website uses.</div></div>
+      <div class="card"><div class="card-icon">📱</div><div class="card-title">Mobile App Container</div><div class="card-desc">Built in React Native for true cross-platform iOS and Android support. Provides native navigation, gestures, and device access.</div></div>
+      <div class="card"><div class="card-icon">🔔</div><div class="card-title">Push Notification Service</div><div class="card-desc">Firebase Cloud Messaging routes push notifications to both Android (FCM) and iOS (APNs) with a single integration point.</div></div>
+      <div class="card"><div class="card-icon">📊</div><div class="card-title">Analytics & Monitoring</div><div class="card-desc">Firebase Crashlytics captures crashes in real-time. Custom analytics track user flows, screen views, and conversion events.</div></div>
+      <div class="card"><div class="card-icon">🔒</div><div class="card-title">Security Layer</div><div class="card-desc">SSL pinning, token encryption, and secure storage via Keychain (iOS) and Keystore (Android) protect user credentials.</div></div>
+    </div>
+  </div>
+
+  <!-- STRUCTURE -->
+  <div id="tab-structure" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">App File Structure<span class="dot">.</span></div>
+      <div class="section-desc">Clean, modular project structure for the React Native mobile application container.</div>
+    </div>
+    <div class="folder-tree">
+      <div class="tree-line"><span class="tree-dir">📁 mobile-app/</span></div>
+      <div class="tree-line"><span style="color:#475569">│</span></div>
+      <div class="tree-line"><span style="color:#475569">├── </span><span class="tree-dir">📁 src/</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 components/</span><span class="tree-desc">  &nbsp;# Shared UI primitives (buttons, modals, loaders)</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 screens/</span><span class="tree-desc">     &nbsp;# Screen-level components (Home, Profile, Settings)</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 navigation/</span><span class="tree-desc">   # React Navigation stack and tab configs</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 services/</span><span class="tree-desc">    &nbsp;# API clients, auth service, notification service</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 webview-container/</span><span class="tree-desc">  # Core WebView wrapper + bridge logic</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 hooks/</span><span class="tree-desc">       &nbsp;# useAuth, useNotifications, useNetwork</span></div>
+      <div class="tree-line"><span style="color:#475569">│   ├── </span><span class="tree-dir">📁 store/</span><span class="tree-desc">       &nbsp;# Zustand or Redux global state</span></div>
+      <div class="tree-line"><span style="color:#475569">│   └── </span><span class="tree-dir">📁 utils/</span><span class="tree-desc">       &nbsp;# Formatters, constants, helpers</span></div>
+      <div class="tree-line"><span style="color:#475569">│</span></div>
+      <div class="tree-line"><span style="color:#475569">├── </span><span class="tree-dir">📁 android/</span><span class="tree-desc">    &nbsp;# Android native project (Gradle, manifests)</span></div>
+      <div class="tree-line"><span style="color:#475569">├── </span><span class="tree-dir">📁 ios/</span><span class="tree-desc">         # iOS native project (Xcode, Info.plist)</span></div>
+      <div class="tree-line"><span style="color:#475569">├── </span><span class="tree-file">📄 app.json</span><span class="tree-desc">    &nbsp;# App name, bundle ID, version config</span></div>
+      <div class="tree-line"><span style="color:#475569">├── </span><span class="tree-file">📄 package.json</span><span class="tree-desc">  # Dependencies and scripts</span></div>
+      <div class="tree-line"><span style="color:#475569">└── </span><span class="tree-file">📄 index.js</span><span class="tree-desc">    &nbsp;# Entry point</span></div>
+    </div>
+    <div class="cards-grid">
+      <div class="card"><div class="card-icon">🧩</div><div class="card-title">components/</div><div class="card-desc">Reusable UI elements shared across screens: loading spinners, bottom sheets, error banners, and header components.</div></div>
+      <div class="card"><div class="card-icon">📺</div><div class="card-title">screens/</div><div class="card-desc">Full screen components — each maps to a route. Screens decide when to render native UI vs delegate to the WebView container.</div></div>
+      <div class="card"><div class="card-icon">🧭</div><div class="card-title">navigation/</div><div class="card-desc">React Navigation handles native stack transitions, tab bars, and deep link parsing — all customized to match your brand.</div></div>
+      <div class="card"><div class="card-icon">🌐</div><div class="card-title">webview-container/</div><div class="card-desc">The core of the architecture. A smart WebView wrapper that injects the JS bridge, handles message passing, and manages loading states.</div></div>
+    </div>
+  </div>
+
+  <!-- WEBVIEW -->
+  <div id="tab-webview" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">WebView Integration<span class="dot">.</span></div>
+      <div class="section-desc">How the native React Native app loads and communicates with your existing website through a bidirectional JavaScript bridge.</div>
+    </div>
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div>
+        <div class="code-title">src/webview-container/WebViewBridge.tsx</div>
+        <div class="code-lang">TypeScript</div>
+      </div>
+      <pre><span class="kw">import</span> React, { useRef, useCallback } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { WebView } <span class="kw">from</span> <span class="str">'react-native-webview'</span>;
+<span class="kw">import</span> { useAuthStore } <span class="kw">from</span> <span class="str">'../store/authStore'</span>;
+<span class="kw">import</span> { handleDeepLink, sendPushToken } <span class="kw">from</span> <span class="str">'../services'</span>;
+
+<span class="kw">const</span> <span class="var">WEBSITE_URL</span> = <span class="str">'https://yourwebsite.com'</span>;
+
+<span class="kw">export const</span> <span class="fn">WebViewBridge</span> = () => {
+  <span class="kw">const</span> <span class="var">webRef</span> = useRef&lt;WebView&gt;(<span class="kw">null</span>);
+  <span class="kw">const</span> { token, setUser } = <span class="fn">useAuthStore</span>();
+
+  <span class="cm">// Inject auth token into website on load</span>
+  <span class="kw">const</span> <span class="var">injectedJS</span> = `
+    window.__MOBILE_APP__ = true;
+    window.__AUTH_TOKEN__ = '${token}';
+    window.__PLATFORM__ = '${Platform.OS}';
+    true;
+  `;
+
+  <span class="cm">// Handle messages sent from the website to native</span>
+  <span class="kw">const</span> <span class="fn">onMessage</span> = <span class="fn">useCallback</span>(({ nativeEvent }) => {
+    <span class="kw">const</span> { type, payload } = <span class="fn">JSON.parse</span>(nativeEvent.data);
+
+    <span class="kw">switch</span> (type) {
+      <span class="kw">case</span> <span class="str">'USER_LOGGED_IN'</span>:
+        <span class="fn">setUser</span>(payload.user);
+        <span class="fn">sendPushToken</span>(payload.userId);
+        <span class="kw">break</span>;
+      <span class="kw">case</span> <span class="str">'NAVIGATE'</span>:
+        <span class="fn">handleDeepLink</span>(payload.path);
+        <span class="kw">break</span>;
+      <span class="kw">case</span> <span class="str">'SHARE'</span>:
+        <span class="fn">Share.share</span>({ url: payload.url });
+        <span class="kw">break</span>;
+    }
+  }, []);
+
+  <span class="kw">return</span> (
+    &lt;WebView
+      ref={webRef}
+      source={{ uri: WEBSITE_URL }}
+      injectedJavaScript={injectedJS}
+      onMessage={onMessage}
+      javaScriptEnabled={<span class="kw">true</span>}
+      domStorageEnabled={<span class="kw">true</span>}
+      sharedCookiesEnabled={<span class="kw">true</span>}
+      allowsBackForwardNavigationGestures={<span class="kw">true</span>}
+      startInLoadingState={<span class="kw">true</span>}
+      renderLoading={() => &lt;NativeSplashScreen /&gt;}
+    /&gt;
+  );
+};</pre>
+    </div>
+    <div class="cards-grid">
+      <div class="card"><div class="card-icon">🔗</div><div class="card-title">JS Bridge</div><div class="card-desc">Bidirectional communication channel. The website can call native features (camera, GPS, share sheet) and the app can inject auth data into the website.</div></div>
+      <div class="card"><div class="card-icon">🍪</div><div class="card-title">Cookie Sharing</div><div class="card-desc">sharedCookiesEnabled ensures login sessions from your website are respected in the mobile WebView — no forced re-login.</div></div>
+      <div class="card"><div class="card-icon">👆</div><div class="card-title">Native Gestures</div><div class="card-desc">allowsBackForwardNavigationGestures enables the iOS swipe-back gesture, making the app feel completely native to users.</div></div>
+    </div>
+  </div>
+
+  <!-- AUTH -->
+  <div id="tab-auth" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">Authentication Handling<span class="dot">.</span></div>
+      <div class="section-desc">Preserving login sessions between your website and mobile app using token-based authentication and secure native storage.</div>
+    </div>
+    <div class="auth-flow">
+      <div class="auth-side">
+        <div class="auth-side-title">🌐 Website Login</div>
+        <div style="font-size:13px;color:var(--text-muted);line-height:1.8;">
+          1. User submits credentials<br>
+          2. Backend returns JWT token<br>
+          3. Token stored in cookies<br>
+          4. Website posts message to native bridge
+        </div>
+      </div>
+      <div class="auth-divider">⇄</div>
+      <div class="auth-side">
+        <div class="auth-side-title">📱 Mobile App</div>
+        <div style="font-size:13px;color:var(--text-muted);line-height:1.8;">
+          1. Receives token via JS bridge<br>
+          2. Stores in Keychain / Keystore<br>
+          3. Injects token on next load<br>
+          4. Auto-refresh on expiry
+        </div>
+      </div>
+    </div>
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><div class="code-dot"></div><div class="code-dot"></div><div class="code-dot"></div></div>
+        <div class="code-title">src/services/authService.ts</div>
+        <div class="code-lang">TypeScript</div>
+      </div>
+      <pre><span class="kw">import</span> * as Keychain <span class="kw">from</span> <span class="str">'react-native-keychain'</span>;
+
+<span class="cm">// Securely persist token using native Keychain (iOS) / Keystore (Android)</span>
+<span class="kw">export const</span> <span class="fn">saveAuthToken</span> = <span class="kw">async</span> (token: string) => {
+  <span class="kw">await</span> Keychain.<span class="fn">setGenericPassword</span>(
+    <span class="str">'auth_token'</span>,
+    token,
+    { accessControl: Keychain.ACCESS_CONTROL.BIOMETRY_ANY }
+  );
+};
+
+<span class="cm">// Retrieve token and inject into WebView on app launch</span>
+<span class="kw">export const</span> <span class="fn">getAuthToken</span> = <span class="kw">async</span> (): Promise&lt;string | <span class="kw">null</span>&gt; => {
+  <span class="kw">const</span> credentials = <span class="kw">await</span> Keychain.<span class="fn">getGenericPassword</span>();
+  <span class="kw">return</span> credentials ? credentials.password : <span class="kw">null</span>;
+};
+
+<span class="cm">// Refresh expired tokens silently in background</span>
+<span class="kw">export const</span> <span class="fn">refreshToken</span> = <span class="kw">async</span> (refreshToken: string) => {
+  <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">`${API_URL}/auth/refresh`</span>, {
+    method: <span class="str">'POST'</span>,
+    body: <span class="fn">JSON.stringify</span>({ refresh_token: refreshToken })
+  });
+  <span class="kw">const</span> { access_token } = <span class="kw">await</span> res.<span class="fn">json</span>();
+  <span class="kw">await</span> <span class="fn">saveAuthToken</span>(access_token);
+  <span class="kw">return</span> access_token;
+};</pre>
+    </div>
+  </div>
+
+  <!-- PUSH NOTIFICATIONS -->
+  <div id="tab-push" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">Push Notifications<span class="dot">.</span></div>
+      <div class="section-desc">Firebase Cloud Messaging routes notifications to both platforms from a single API call — no separate Android/iOS logic needed on the backend.</div>
+    </div>
+    <div class="notif-flow">
+      <div class="notif-step">
+        <div class="notif-num">01</div>
+        <div class="notif-content">
+          <div class="notif-label">App registers for push notifications</div>
+          <div class="notif-desc">On first launch, app requests permission and registers with Firebase to receive a unique device token (FCM token).</div>
+        </div>
+        <div class="notif-badge both">BOTH</div>
+      </div>
+      <div class="notif-step">
+        <div class="notif-num">02</div>
+        <div class="notif-content">
+          <div class="notif-label">Token sent to your backend</div>
+          <div class="notif-desc">The device token is stored on your server linked to the user account — enabling targeted push notifications.</div>
+        </div>
+        <div class="notif-badge both">API</div>
+      </div>
+      <div class="notif-step">
+        <div class="notif-num">03</div>
+        <div class="notif-content">
+          <div class="notif-label">Backend sends notification via Firebase Admin SDK</div>
+          <div class="notif-desc">A single server call to Firebase routes the message to the correct device regardless of platform.</div>
+        </div>
+        <div class="notif-badge both">FIREBASE</div>
+      </div>
+      <div class="notif-step">
+        <div class="notif-num">04</div>
+        <div class="notif-content">
+          <div class="notif-label">Android: delivered via FCM</div>
+          <div class="notif-desc">Firebase Cloud Messaging delivers to Android devices. Supports foreground, background, and data-only payloads.</div>
+        </div>
+        <div class="notif-badge android">FCM</div>
+      </div>
+      <div class="notif-step">
+        <div class="notif-num">05</div>
+        <div class="notif-content">
+          <div class="notif-label">iOS: delivered via APNs</div>
+          <div class="notif-desc">Firebase bridges to Apple Push Notification service automatically. Requires an APNs certificate from your Apple Developer account.</div>
+        </div>
+        <div class="notif-badge ios">APNs</div>
+      </div>
+      <div class="notif-step">
+        <div class="notif-num">06</div>
+        <div class="notif-content">
+          <div class="notif-label">App handles notification tap — deep links to content</div>
+          <div class="notif-desc">Tapping a notification opens the app and navigates to the exact relevant screen using deep link routing.</div>
+        </div>
+        <div class="notif-badge both">DEEP LINK</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERFORMANCE -->
+  <div id="tab-perf" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">Performance Optimization<span class="dot">.</span></div>
+      <div class="section-desc">Techniques applied to ensure the app loads fast and remains responsive across all network conditions and device types.</div>
+    </div>
+    <div class="perf-grid">
+      <div class="perf-card"><div class="perf-title">Target Load Time</div><div class="perf-value">&lt; 1.5s</div><div class="perf-desc">With cache warm</div></div>
+      <div class="perf-card green"><div class="perf-title">Cache Hit Rate</div><div class="perf-value">90%+</div><div class="perf-desc">Static assets cached</div></div>
+      <div class="perf-card amber"><div class="perf-title">Offline Support</div><div class="perf-value">Full</div><div class="perf-desc">Last state preserved</div></div>
+      <div class="perf-card purple"><div class="perf-title">Bundle Size</div><div class="perf-value">&lt; 8MB</div><div class="perf-desc">Android + iOS</div></div>
+    </div>
+    <div class="cards-grid">
+      <div class="card"><div class="card-icon">🦥</div><div class="card-title">Lazy Loading</div><div class="card-desc">Screens and heavy components are loaded on demand using React Native's dynamic import() — only the current screen's code loads.</div></div>
+      <div class="card"><div class="card-icon">💾</div><div class="card-title">Response Caching</div><div class="card-desc">API responses are cached using MMKV or AsyncStorage with TTL-based invalidation. Static assets use the HTTP cache layer.</div></div>
+      <div class="card"><div class="card-icon">📵</div><div class="card-title">Offline Detection</div><div class="card-desc">NetInfo monitors connectivity state. When offline, the app shows the last cached view with a non-intrusive "offline" indicator.</div></div>
+      <div class="card"><div class="card-icon">🔄</div><div class="card-title">Network Retry</div><div class="card-desc">Failed API calls automatically retry with exponential backoff — ensuring reliability on poor connections without user intervention.</div></div>
+      <div class="card"><div class="card-icon">🖼️</div><div class="card-title">Image Optimization</div><div class="card-desc">react-native-fast-image handles preloading, disk caching, and WebP format support for all remote images in the app.</div></div>
+      <div class="card"><div class="card-icon">🧵</div><div class="card-title">JS Thread Offloading</div><div class="card-desc">Heavy operations (parsing, encryption) run on background threads using react-native-workers to keep the UI at 60fps.</div></div>
+    </div>
+  </div>
+
+  <!-- DEPLOYMENT -->
+  <div id="tab-deploy" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">Deployment Pipeline<span class="dot">.</span></div>
+      <div class="section-desc">From project setup to live on the App Store and Google Play — a structured, proven process.</div>
+    </div>
+    <div class="deploy-steps">
+      <div class="deploy-step"><div class="deploy-icon">🏗️</div><div class="deploy-title">Project Setup</div></div>
+      <div class="deploy-step"><div class="deploy-icon">🔗</div><div class="deploy-title">API Connect</div></div>
+      <div class="deploy-step"><div class="deploy-icon">🧪</div><div class="deploy-title">QA Testing</div></div>
+      <div class="deploy-step"><div class="deploy-icon">📦</div><div class="deploy-title">Build APK / IPA</div></div>
+      <div class="deploy-step"><div class="deploy-icon">✅</div><div class="deploy-title">Store Submit</div></div>
+      <div class="deploy-step"><div class="deploy-icon">🚀</div><div class="deploy-title">Go Live</div></div>
+    </div>
+    <div class="cards-grid">
+      <div class="card"><div class="card-icon">🤖</div><div class="card-title">Android (Google Play)</div><div class="card-desc">Signed AAB bundle generated via Gradle. Uploaded to Play Console with internal testing track before production release. 1–2 day review typical.</div></div>
+      <div class="card"><div class="card-icon">🍎</div><div class="card-title">iOS (App Store)</div><div class="card-desc">Xcode archive signed with distribution certificate and provisioning profile. Submitted via App Store Connect. 1–3 day review typical.</div></div>
+      <div class="card"><div class="card-icon">🔁</div><div class="card-title">CI/CD Pipeline</div><div class="card-desc">GitHub Actions automates builds on every merge to main. Fastlane handles code signing, versioning, and upload to both stores.</div></div>
+      <div class="card"><div class="card-icon">📲</div><div class="card-title">OTA Updates</div><div class="card-desc">Expo Updates or CodePush allows shipping JS bundle updates instantly — bypassing store review for bug fixes and content changes.</div></div>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div id="tab-timeline" class="tab-panel">
+    <div class="section-header">
+      <div class="section-title">Delivery Timeline<span class="dot">.</span></div>
+      <div class="section-desc">A realistic 3-week delivery schedule — from kickoff to both apps live on their respective stores.</div>
+    </div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-week">Week 1</div>
+        <div class="tl-content">
+          <div class="tl-title">Architecture & Prototype</div>
+          <div class="tl-tasks">
+            <span class="tl-task">📋 Website audit</span>
+            <span class="tl-task">🔍 API mapping</span>
+            <span class="tl-task">📱 React Native setup</span>
+            <span class="tl-task">🌐 WebView container</span>
+            <span class="tl-task">🔐 Auth integration</span>
+            <span class="tl-task">🏗️ Navigation skeleton</span>
+          </div>
+          <div class="tl-bar" style="width:33%"></div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-week">Week 2</div>
+        <div class="tl-content">
+          <div class="tl-title">Integration & Testing</div>
+          <div class="tl-tasks">
+            <span class="tl-task">🔔 Push notifications</span>
+            <span class="tl-task">📊 Analytics setup</span>
+            <span class="tl-task">⚡ Performance tuning</span>
+            <span class="tl-task">📵 Offline handling</span>
+            <span class="tl-task">🧪 QA on real devices</span>
+            <span class="tl-task">🐛 Bug fixes</span>
+          </div>
+          <div class="tl-bar" style="width:66%"></div>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-week">Week 3</div>
+        <div class="tl-content">
+          <div class="tl-title">Store Submission</div>
+          <div class="tl-tasks">
+            <span class="tl-task">🎨 App icons & screenshots</span>
+            <span class="tl-task">📝 Store listings</span>
+            <span class="tl-task">📦 Production builds</span>
+            <span class="tl-task">🚀 Google Play submit</span>
+            <span class="tl-task">🍎 App Store submit</span>
+            <span class="tl-task">✅ Final handoff</span>
+          </div>
+          <div class="tl-bar" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+    <div class="cards-grid">
+      <div class="card" style="border-color:rgba(16,185,129,0.3)"><div class="card-icon">✅</div><div class="card-title">Deliverables Included</div><div class="card-desc">Full source code, both signed builds, Firebase project setup, App Store and Play Store assets, and deployment documentation.</div></div>
+      <div class="card" style="border-color:rgba(245,158,11,0.3)"><div class="card-icon">🔧</div><div class="card-title">Post-Launch Support</div><div class="card-desc">2 weeks of bug fix support after store approval at no additional charge. Any issues caught during store review are resolved immediately.</div></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="container">
+    <div class="footer-text">Architecture demo prepared by <span>a mobile engineering specialist</span> — built to convert your website into a production-ready iOS & Android application.</div>
+  </div>
+</footer>
+
+<script>
+  function switchTab(id, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    btn.classList.add('active');
+    window.scrollTo({ top: 200, behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
